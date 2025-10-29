@@ -1,0 +1,489 @@
+usuario@ubuntu:~$ ls
+ADBD-P1-25-26  ADBD-P2-25-26  ADBD-P3-25-26  ADBD-P4-25-26  ADBD-P5-25-26
+usuario@ubuntu:~$ cd ADBD-P5-25-26/
+usuario@ubuntu:~/ADBD-P5-25-26$ ls
+usuario@ubuntu:~/ADBD-P5-25-26$ ls
+AlquilerPractica.tar
+usuario@ubuntu:~/ADBD-P5-25-26$ pwd
+/home/usuario/ADBD-P5-25-26
+usuario@ubuntu:~/ADBD-P5-25-26$ ls -lh
+total 2,7M
+-rw-rw-r-- 1 usuario usuario 2,7M oct 24 14:47 AlquilerPractica.tar
+usuario@ubuntu:~/ADBD-P5-25-26$ sudo -u postgres pg_restore -d postgres -C ./AlquilerPractica.tar
+[sudo] password for usuario: 
+pg_restore: error: could not execute query: ERROR:  role "cliente" does not exist
+Command was: GRANT ALL ON DATABASE alquilerdvd TO cliente;
+
+
+pg_restore: warning: errors ignored on restore: 1
+usuario@ubuntu:~/ADBD-P5-25-26$ sudo -u postgres psql -d postgres -c "\l"
+usuario@ubuntu:~/ADBD-P5-25-26$ sudo -u postgres psql -d postgres -c "\l"
+                                                          List of databases
+    Name     |  Owner   | Encoding | Locale Provider |   Collate   |    Ctype    | ICU Locale | ICU Rules |     Access privileges     
+-------------+----------+----------+-----------------+-------------+-------------+------------+-----------+---------------------------
+ alquilerdvd | postgres | UTF8     | libc            | C.UTF-8     | C.UTF-8     |            |           | 
+ biblioteca  | postgres | UTF8     | libc            | es_ES.UTF-8 | es_ES.UTF-8 |            |           | =Tc/postgres             +
+             |          |          |                 |             |             |            |           | postgres=CTc/postgres    +
+             |          |          |                 |             |             |            |           | admin_biblio=CTc/postgres+
+             |          |          |                 |             |             |            |           | lectores=c/postgres
+ postgres    | postgres | UTF8     | libc            | es_ES.UTF-8 | es_ES.UTF-8 |            |           | 
+ template0   | postgres | UTF8     | libc            | es_ES.UTF-8 | es_ES.UTF-8 |            |           | =c/postgres              +
+             |          |          |                 |             |             |            |           | postgres=CTc/postgres
+ template1   | postgres | UTF8     | libc            | es_ES.UTF-8 | es_ES.UTF-8 |            |           | =c/postgres              +
+             |          |          |                 |             |             |            |           | postgres=CTc/postgres
+ viveros     | postgres | UTF8     | libc            | es_ES.UTF-8 | es_ES.UTF-8 |            |           | 
+(6 rows)
+
+usuario@ubuntu:~/ADBD-P5-25-26$ sudo -u postgres psql -d alquilerdvd
+psql (16.10 (Ubuntu 16.10-0ubuntu0.24.04.1))
+Type "help" for help.
+
+alquilerdvd=# \dt
+             List of relations
+ Schema |     Name      | Type  |  Owner   
+--------+---------------+-------+----------
+ public | actor         | table | postgres
+ public | address       | table | postgres
+ public | category      | table | postgres
+ public | city          | table | postgres
+ public | country       | table | postgres
+ public | customer      | table | postgres
+ public | film          | table | postgres
+ public | film_actor    | table | postgres
+ public | film_category | table | postgres
+ public | inventory     | table | postgres
+ public | language      | table | postgres
+ public | payment       | table | postgres
+ public | rental        | table | postgres
+ public | staff         | table | postgres
+ public | store         | table | postgres
+(15 rows)
+
+alquilerdvd=# \dv
+Did not find any relations.
+alquilerdvd=# \ds
+                     List of relations
+ Schema |            Name            |   Type   |  Owner   
+--------+----------------------------+----------+----------
+ public | actor_actor_id_seq         | sequence | postgres
+ public | address_address_id_seq     | sequence | postgres
+ public | category_category_id_seq   | sequence | postgres
+ public | city_city_id_seq           | sequence | postgres
+ public | country_country_id_seq     | sequence | postgres
+ public | customer_customer_id_seq   | sequence | postgres
+ public | film_film_id_seq           | sequence | postgres
+ public | inventory_inventory_id_seq | sequence | postgres
+ public | language_language_id_seq   | sequence | postgres
+ public | payment_payment_id_seq     | sequence | postgres
+ public | rental_rental_id_seq       | sequence | postgres
+ public | staff_staff_id_seq         | sequence | postgres
+ public | store_store_id_seq         | sequence | postgres
+(13 rows)
+
+alquilerdvd=# CREATE OR REPLACE VIEW view_sales_by_category AS
+SELECT 
+  c.name AS category,
+  SUM(p.amount) AS total_sales
+FROM category c
+JOIN film_category fc ON c.category_id = fc.category_id
+JOIN film f ON fc.film_id = f.film_id
+JOIN inventory i ON f.film_id = i.film_id
+JOIN rental r ON i.inventory_id = r.inventory_id
+JOIN payment p ON r.rental_id = p.rental_id
+GROUP BY c.name
+ORDER BY total_sales DESC;
+CREATE VIEW
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# \dv view_sales_by_category
+                 List of relations
+ Schema |          Name          | Type |  Owner   
+--------+------------------------+------+----------
+ public | view_sales_by_category | view | postgres
+(1 row)
+
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# SELECT * FROM view_sales_by_category LIMIT 10;
+ category  | total_sales 
+-----------+-------------
+ Sports    |     4892.19
+ Sci-Fi    |     4336.01
+ Animation |     4245.31
+ Drama     |     4118.46
+ Comedy    |     4002.48
+ New       |     3966.38
+ Action    |     3951.84
+ Foreign   |     3934.47
+ Games     |     3922.18
+ Family    |     3830.15
+(10 rows)
+
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# CREATE OR REPLACE VIEW view_sales_by_store AS
+SELECT
+  s.store_id,
+  (ci.city || ', ' || co.country) AS city_country,
+  (st.first_name || ' ' || st.last_name) AS manager_name,
+  SUM(p.amount) AS total_sales
+FROM store s
+JOIN address a ON s.address_id = a.address_id
+JOIN city ci ON a.city_id = ci.city_id
+JOIN country co ON ci.country_id = co.country_id
+JOIN staff st ON s.manager_staff_id = st.staff_id
+JOIN staff st2 ON s.store_id = st2.store_id
+JOIN payment p ON p.staff_id = st2.staff_id
+GROUP BY s.store_id, city_country, manager_name
+ORDER BY total_sales DESC;
+CREATE VIEW
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# \dv view_sales_by_store
+               List of relations
+ Schema |        Name         | Type |  Owner   
+--------+---------------------+------+----------
+ public | view_sales_by_store | view | postgres
+(1 row)
+
+alquilerdvd=# SELECT * FROM view_sales_by_store;
+ store_id |     city_country     | manager_name | total_sales 
+----------+----------------------+--------------+-------------
+        2 | Woodridge, Australia | Jon Stephens |    31059.92
+        1 | Lethbridge, Canada   | Mike Hillyer |    30252.12
+(2 rows)
+
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# CREATE OR REPLACE VIEW view_film_list AS
+SELECT
+  f.film_id,
+  f.title,
+  c.name AS category,
+  f.rental_rate AS price,
+  f.length AS duration_minutes,
+  f.rating,
+  STRING_AGG(a.first_name || ' ' || a.last_name, ', ') AS actors
+FROM film f
+LEFT JOIN film_category fc ON f.film_id = fc.film_id
+LEFT JOIN category c ON fc.category_id = c.category_id
+LEFT JOIN film_actor fa ON f.film_id = fa.film_id
+LEFT JOIN actor a ON fa.actor_id = a.actor_id
+GROUP BY f.film_id, f.title, c.name, f.rental_rate, f.length, f.rating
+ORDER BY f.title;
+CREATE VIEW
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# \dv view_film_list
+             List of relations
+ Schema |      Name      | Type |  Owner   
+--------+----------------+------+----------
+ public | view_film_list | view | postgres
+(1 row)
+
+alquilerdvd=# SELECT * FROM view_film_list LIMIT 10;
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# CREATE OR REPLACE VIEW view_actor_categories_films AS
+SELECT
+  a.actor_id,
+  (a.first_name || ' ' || a.last_name) AS actor,
+  STRING_AGG(DISTINCT c.name, ' : ' ORDER BY c.name) AS categories,
+  STRING_AGG(DISTINCT f.title, ' : ' ORDER BY f.title) AS films
+FROM actor a
+LEFT JOIN film_actor fa    ON fa.actor_id = a.actor_id
+LEFT JOIN film f           ON f.film_id = fa.film_id
+LEFT JOIN film_category fc ON fc.film_id = f.film_id
+LEFT JOIN category c       ON c.category_id = fc.category_id
+GROUP BY a.actor_id, actor
+ORDER BY actor;
+CREATE VIEW
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# \dv view_actor_categories_films
+                   List of relations
+ Schema |            Name             | Type |  Owner   
+--------+-----------------------------+------+----------
+ public | view_actor_categories_films | view | postgres
+(1 row)
+
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# SELECT * FROM view_actor_categories_films LIMIT 5;
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# SELECT conname, conrelid::regclass AS table_name
+FROM pg_constraint
+WHERE contype = 'c'
+AND conrelid::regclass::text LIKE 'film%' OR conrelid::regclass::text LIKE 'customer%';
+         conname          | table_name 
+--------------------------+------------
+ customer_pkey            | customer
+ customer_address_id_fkey | customer
+(2 rows)
+
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# ALTER TABLE film
+ADD CONSTRAINT chk_film_rental_rate_nonneg CHECK (rental_rate >= 0);
+ALTER TABLE
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# ALTER TABLE film
+ADD CONSTRAINT chk_film_replacement_cost_nonneg CHECK (replacement_cost >= 0);
+ALTER TABLE
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# ALTER TABLE film
+ADD CONSTRAINT chk_film_length_positive CHECK (length IS NULL OR length > 0);
+ALTER TABLE
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# ALTER TABLE film
+ADD CONSTRAINT chk_film_rental_duration_positive CHECK (rental_duration > 0);
+ALTER TABLE
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# ALTER TABLE film
+ADD CONSTRAINT chk_film_rating_valid CHECK (rating IN ('G','PG','PG-13','R','NC-17'));
+ALTER TABLE
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# ALTER TABLE customer
+ADD CONSTRAINT chk_customer_email_format CHECK (email LIKE '%@%.%');
+ALTER TABLE
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# \d film
+                                              Table "public.film"
+      Column      |            Type             | Collation | Nullable |                Default                
+------------------+-----------------------------+-----------+----------+---------------------------------------
+ film_id          | integer                     |           | not null | nextval('film_film_id_seq'::regclass)
+ title            | character varying(255)      |           | not null | 
+ description      | text                        |           |          | 
+ release_year     | year                        |           |          | 
+ language_id      | smallint                    |           | not null | 
+ rental_duration  | smallint                    |           | not null | 3
+ rental_rate      | numeric(4,2)                |           | not null | 4.99
+ length           | smallint                    |           |          | 
+ replacement_cost | numeric(5,2)                |           | not null | 19.99
+ rating           | mpaa_rating                 |           |          | 'G'::mpaa_rating
+ last_update      | timestamp without time zone |           | not null | now()
+ special_features | text[]                      |           |          | 
+ fulltext         | tsvector                    |           | not null | 
+Indexes:
+    "film_pkey" PRIMARY KEY, btree (film_id)
+    "film_fulltext_idx" gist (fulltext)
+    "idx_fk_language_id" btree (language_id)
+    "idx_title" btree (title)
+Check constraints:
+    "chk_film_length_positive" CHECK (length IS NULL OR length > 0)
+    "chk_film_rating_valid" CHECK (rating = ANY (ARRAY['G'::mpaa_rating, 'PG'::mpaa_rating, 'PG-13'::mpaa_rating, 'R'::mpaa_rating, 'NC-17'::mpaa_rating]))
+    "chk_film_rental_duration_positive" CHECK (rental_duration > 0)
+    "chk_film_rental_rate_nonneg" CHECK (rental_rate >= 0::numeric)
+    "chk_film_replacement_cost_nonneg" CHECK (replacement_cost >= 0::numeric)
+Foreign-key constraints:
+    "film_language_id_fkey" FOREIGN KEY (language_id) REFERENCES language(language_id) ON UPDATE CASCADE ON DELETE RESTRICT
+Referenced by:
+    TABLE "film_actor" CONSTRAINT "film_actor_film_id_fkey" FOREIGN KEY (film_id) REFERENCES film(film_id) ON UPDATE CASCADE ON DELETE RESTRICT
+    TABLE "film_category" CONSTRAINT "film_category_film_id_fkey" FOREIGN KEY (film_id) REFERENCES film(film_id) ON UPDATE CASCADE ON DELETE RESTRICT
+    TABLE "inventory" CONSTRAINT "inventory_film_id_fkey" FOREIGN KEY (film_id) REFERENCES film(film_id) ON UPDATE CASCADE ON DELETE RESTRICT
+Triggers:
+    film_fulltext_trigger BEFORE INSERT OR UPDATE ON film FOR EACH ROW EXECUTE FUNCTION tsvector_update_trigger('fulltext', 'pg_catalog.english', 'title', 'description')
+    last_updated BEFORE UPDATE ON film FOR EACH ROW EXECUTE FUNCTION last_updated()
+
+alquilerdvd=# \dt
+             List of relations
+ Schema |     Name      | Type  |  Owner   
+--------+---------------+-------+----------
+ public | actor         | table | postgres
+ public | address       | table | postgres
+ public | category      | table | postgres
+ public | city          | table | postgres
+ public | country       | table | postgres
+ public | customer      | table | postgres
+ public | film          | table | postgres
+ public | film_actor    | table | postgres
+ public | film_category | table | postgres
+ public | inventory     | table | postgres
+ public | language      | table | postgres
+ public | payment       | table | postgres
+ public | rental        | table | postgres
+ public | staff         | table | postgres
+ public | store         | table | postgres
+(15 rows)
+
+alquilerdvd=# \d customer
+                                             Table "public.customer"
+   Column    |            Type             | Collation | Nullable |                    Default                    
+-------------+-----------------------------+-----------+----------+-----------------------------------------------
+ customer_id | integer                     |           | not null | nextval('customer_customer_id_seq'::regclass)
+ store_id    | smallint                    |           | not null | 
+ first_name  | character varying(45)       |           | not null | 
+ last_name   | character varying(45)       |           | not null | 
+ email       | character varying(50)       |           |          | 
+ address_id  | smallint                    |           | not null | 
+ activebool  | boolean                     |           | not null | true
+ create_date | date                        |           | not null | 'now'::text::date
+ last_update | timestamp without time zone |           |          | now()
+ active      | integer                     |           |          | 
+Indexes:
+    "customer_pkey" PRIMARY KEY, btree (customer_id)
+    "idx_fk_address_id" btree (address_id)
+    "idx_fk_store_id" btree (store_id)
+    "idx_last_name" btree (last_name)
+Check constraints:
+    "chk_customer_email_format" CHECK (email::text ~~ '%@%.%'::text)
+Foreign-key constraints:
+    "customer_address_id_fkey" FOREIGN KEY (address_id) REFERENCES address(address_id) ON UPDATE CASCADE ON DELETE RESTRICT
+Referenced by:
+    TABLE "payment" CONSTRAINT "payment_customer_id_fkey" FOREIGN KEY (customer_id) REFERENCES customer(customer_id) ON UPDATE CASCADE ON DELETE RESTRICT
+    TABLE "rental" CONSTRAINT "rental_customer_id_fkey" FOREIGN KEY (customer_id) REFERENCES customer(customer_id) ON UPDATE CASCADE ON DELETE RESTRICT
+Triggers:
+    last_updated BEFORE UPDATE ON customer FOR EACH ROW EXECUTE FUNCTION last_updated()
+
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# CREATE TABLE IF NOT EXISTS film_insert_log (
+  id BIGSERIAL PRIMARY KEY,
+  film_id INTEGER NOT NULL,
+  inserted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS film_delete_log (
+  id BIGSERIAL PRIMARY KEY,
+  film_id INTEGER NOT NULL,
+  deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE
+CREATE TABLE
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# CREATE OR REPLACE FUNCTION log_film_insert()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO film_insert_log(film_id) VALUES (NEW.film_id);
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION log_film_delete()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO film_delete_log(film_id) VALUES (OLD.film_id);
+  RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+CREATE FUNCTION
+CREATE FUNCTION
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# CREATE TRIGGER trg_film_insert
+AFTER INSERT ON film
+FOR EACH ROW
+EXECUTE FUNCTION log_film_insert();
+
+CREATE TRIGGER trg_film_delete
+AFTER DELETE ON film
+FOR EACH ROW
+EXECUTE FUNCTION log_film_delete();
+CREATE TRIGGER
+CREATE TRIGGER
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# \d film
+                                              Table "public.film"
+      Column      |            Type             | Collation | Nullable |                Default                
+------------------+-----------------------------+-----------+----------+---------------------------------------
+ film_id          | integer                     |           | not null | nextval('film_film_id_seq'::regclass)
+ title            | character varying(255)      |           | not null | 
+ description      | text                        |           |          | 
+ release_year     | year                        |           |          | 
+ language_id      | smallint                    |           | not null | 
+ rental_duration  | smallint                    |           | not null | 3
+ rental_rate      | numeric(4,2)                |           | not null | 4.99
+ length           | smallint                    |           |          | 
+ replacement_cost | numeric(5,2)                |           | not null | 19.99
+ rating           | mpaa_rating                 |           |          | 'G'::mpaa_rating
+ last_update      | timestamp without time zone |           | not null | now()
+ special_features | text[]                      |           |          | 
+ fulltext         | tsvector                    |           | not null | 
+Indexes:
+    "film_pkey" PRIMARY KEY, btree (film_id)
+    "film_fulltext_idx" gist (fulltext)
+    "idx_fk_language_id" btree (language_id)
+    "idx_title" btree (title)
+Check constraints:
+    "chk_film_length_positive" CHECK (length IS NULL OR length > 0)
+    "chk_film_rating_valid" CHECK (rating = ANY (ARRAY['G'::mpaa_rating, 'PG'::mpaa_rating, 'PG-13'::mpaa_rating, 'R'::mpaa_rating, 'NC-17'::mpaa_rating]))
+    "chk_film_rental_duration_positive" CHECK (rental_duration > 0)
+    "chk_film_rental_rate_nonneg" CHECK (rental_rate >= 0::numeric)
+    "chk_film_replacement_cost_nonneg" CHECK (replacement_cost >= 0::numeric)
+Foreign-key constraints:
+    "film_language_id_fkey" FOREIGN KEY (language_id) REFERENCES language(language_id) ON UPDATE CASCADE ON DELETE RESTRICT
+Referenced by:
+    TABLE "film_actor" CONSTRAINT "film_actor_film_id_fkey" FOREIGN KEY (film_id) REFERENCES film(film_id) ON UPDATE CASCADE ON DELETE RESTRICT
+    TABLE "film_category" CONSTRAINT "film_category_film_id_fkey" FOREIGN KEY (film_id) REFERENCES film(film_id) ON UPDATE CASCADE ON DELETE RESTRICT
+    TABLE "inventory" CONSTRAINT "inventory_film_id_fkey" FOREIGN KEY (film_id) REFERENCES film(film_id) ON UPDATE CASCADE ON DELETE RESTRICT
+Triggers:
+    film_fulltext_trigger BEFORE INSERT OR UPDATE ON film FOR EACH ROW EXECUTE FUNCTION tsvector_update_trigger('fulltext', 'pg_catalog.english', 'title', 'description')
+    last_updated BEFORE UPDATE ON film FOR EACH ROW EXECUTE FUNCTION last_updated()
+    trg_film_delete AFTER DELETE ON film FOR EACH ROW EXECUTE FUNCTION log_film_delete()
+    trg_film_insert AFTER INSERT ON film FOR EACH ROW EXECUTE FUNCTION log_film_insert()
+
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# 
+alquilerdvd=# -- Insertamos una película mínima
+INSERT INTO film (title, language_id, rental_duration, rental_rate, replacement_cost)
+VALUES ('TEST MOVIE', 1, 3, 0.99, 9.99);
+
+-- Comprobamos el log de inserciones
+SELECT * FROM film_insert_log ORDER BY inserted_at DESC LIMIT 5;
+
+-- Borramos la película
+DELETE FROM film WHERE title = 'TEST MOVIE';
+
+-- Comprobamos el log de borrados
+SELECT * FROM film_delete_log ORDER BY deleted_at DESC LIMIT 5;
+INSERT 0 1
+ id | film_id |          inserted_at          
+----+---------+-------------------------------
+  1 |    1001 | 2025-10-24 15:23:32.775007+00
+(1 row)
+
+DELETE 1
+ id | film_id |          deleted_at           
+----+---------+-------------------------------
+  1 |    1001 | 2025-10-24 15:23:32.821683+00
+(1 row)
+
+alquilerdvd=# 
